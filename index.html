@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>HOLLOWROOMS</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing:border-box; }
+    html, body { width:100%; height:100%; margin:0; overflow:hidden; background:#090909; font-family:"Courier New", monospace; }
+    canvas { display:block; width:100%; height:100%; }
+    #hud { position:fixed; inset:0; pointer-events:none; z-index:3; }
+    #topbar { position:absolute; left:28px; right:28px; top:22px; display:flex; justify-content:space-between; align-items:flex-start; }
+    #objective { width:min(370px,60vw); color:#e9e2cf; text-shadow:2px 2px #000; }
+    .eyebrow { color:#d7a84c; font-weight:bold; letter-spacing:3px; font-size:11px; margin-bottom:6px; }
+    #objectiveText { font-size:14px; line-height:1.35; }
+    #battery { color:#e9e2cf; font-size:12px; text-align:right; }
+    #batteryBars { display:flex; gap:3px; margin-top:8px; justify-content:flex-end; }
+    .bar { width:7px; height:17px; border:1px solid #c8c2b3; background:#e9e2cf; }
+    .bar.off { background:transparent; }
+    #message { position:absolute; left:50%; bottom:15%; transform:translateX(-50%); min-width:260px; text-align:center; padding:10px 16px; color:#f3eddd; background:rgba(10,10,10,.82); border:1px solid rgba(230,220,190,.35); font-size:13px; opacity:0; transition:opacity .18s; }
+    #message.show { opacity:1; }
+    #crosshair { position:absolute; left:50%; top:50%; width:5px; height:5px; transform:translate(-50%,-50%); border:1px solid rgba(255,255,255,.8); border-radius:50%; }
+    #start, #end { position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; background:rgba(5,5,5,.78); transition:opacity .5s; }
+    #start.hidden, #end.hidden { opacity:0; pointer-events:none; }
+    .panel { width:min(520px,calc(100vw - 36px)); text-align:center; color:#eee6d3; }
+    .title { font-family:Impact,"Arial Black",sans-serif; font-size:clamp(48px,10vw,86px); line-height:.78; letter-spacing:-3px; color:#e8dfc7; text-shadow:5px 5px 0 #2b2521; margin-bottom:28px; }
+    .title span { color:#b84d3b; }
+    .panel p { max-width:400px; margin:0 auto 24px; color:#c5bca9; font-size:13px; line-height:1.7; }
+    button.action { pointer-events:auto; border:2px solid #d8cfb7; background:#d8cfb7; color:#151515; padding:12px 26px; font:bold 13px "Courier New", monospace; letter-spacing:2px; cursor:pointer; box-shadow:5px 5px 0 #51483e; }
+    button.action:hover { background:#fff7df; }
+    #controls { position:absolute; left:22px; bottom:20px; display:flex; gap:8px; color:#bcb4a3; font-size:11px; }
+    .key { border:1px solid #777; width:26px; height:26px; display:inline-grid; place-items:center; margin-right:3px; background:rgba(0,0,0,.45); }
+    #touch { display:none; position:absolute; inset:0; }
+    .stick { position:absolute; width:118px; height:118px; left:22px; bottom:30px; border:1px solid rgba(255,255,255,.18); border-radius:50%; background:rgba(0,0,0,.12); }
+    .stick-dot { position:absolute; width:48px; height:48px; left:35px; top:35px; border-radius:50%; background:rgba(230,220,190,.24); border:1px solid rgba(255,255,255,.28); }
+    #lookZone { position:absolute; width:55%; height:70%; right:0; top:15%; }
+    #actTouch { position:absolute; right:28px; bottom:36px; width:76px; height:76px; border-radius:50%; border:2px solid rgba(255,255,255,.6); background:rgba(180,50,40,.38); color:white; font:bold 12px "Courier New"; pointer-events:auto; }
+    #jumpscare { position:fixed; inset:0; z-index:8; pointer-events:none; opacity:0; background:#c8b09b; transition:opacity .08s; }
+    #jumpscare.show { opacity:1; }
+    #jumpscare:before { content:""; position:absolute; width:46vmin; height:46vmin; left:50%; top:50%; transform:translate(-50%,-50%); background:#171310; border-radius:48% 48% 44% 44%; box-shadow:0 0 0 12px #cfd0c4, 0 0 80px #f3d4ae; }
+    #jumpscare:after { content:""; position:absolute; width:7vmin; height:11vmin; left:calc(50% - 13vmin); top:40%; border-radius:50%; background:#e8e2d4; box-shadow:26vmin 0 #e8e2d4, 13vmin 13vmin 0 -1vmin #b5a99a; }
+    @media (pointer:coarse), (max-width:800px) { #touch { display:block; } #controls { display:none; } #topbar { left:16px; right:16px; top:14px; } }
+  </style>
+</head>
+<body>
+  <div id="hud">
+    <div id="topbar">
+      <div id="objective"><div class="eyebrow">OBJETIVO</div><div id="objectiveText">Encontre as 3 baterias</div></div>
+      <div id="battery"><div>ENERGIA</div><div id="batteryBars"><i class="bar"></i><i class="bar"></i><i class="bar"></i><i class="bar"></i><i class="bar"></i></div></div>
+    </div>
+    <div id="crosshair"></div><div id="message"></div>
+    <div id="controls"><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span><span style="align-self:center">ANDAR</span><span class="key">E</span><span style="align-self:center">INTERAGIR</span></div>
+    <div id="touch"><div class="stick" id="stick"><div class="stick-dot" id="stickDot"></div></div><div id="lookZone"></div><button id="actTouch">AÇÃO</button></div>
+  </div>
+  <div id="start"><div class="panel"><div class="title">HOLLOW<span>ROOMS</span></div><p>O parque fechou há anos. Reative o gerador e encontre a saída antes que a atração acordada encontre você.</p><button class="action" id="startBtn">ENTRAR</button></div></div>
+  <div id="end" class="hidden"><div class="panel"><div class="title">PORTÃO<br><span>ABERTO</span></div><p id="endText">Você escapou — desta vez.</p><button class="action" id="restartBtn">JOGAR NOVAMENTE</button></div></div>
+  <div id="jumpscare"></div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090b0a); scene.fog = new THREE.FogExp2(0x090b0a, 0.032);
+    const camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, .05, 80);
+    camera.rotation.order = 'YXZ';
+    const renderer = new THREE.WebGLRenderer({antialias:true}); renderer.setSize(innerWidth,innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap; document.body.prepend(renderer.domElement);
+
+    const ambient = new THREE.HemisphereLight(0x9ca69d,0x17140f,.65); scene.add(ambient);
+    const flashlight = new THREE.SpotLight(0xfff4c9,9,18,Math.PI/7,.48,1); scene.add(flashlight); scene.add(flashlight.target);
+
+    const matWall = new THREE.MeshStandardMaterial({color:0x716c60, roughness:.9});
+    const matDark = new THREE.MeshStandardMaterial({color:0x22231f, roughness:.8});
+    const matFloor = new THREE.MeshStandardMaterial({color:0x24261f, roughness:1});
+    const matRed = new THREE.MeshStandardMaterial({color:0x9d352d, roughness:.7});
+    const matYellow = new THREE.MeshStandardMaterial({color:0xc0a951, roughness:.7});
+
+    function box(w,h,d,mat,x,y,z,rx=0,ry=0){ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.rotation.set(rx,ry,0); m.castShadow=true;m.receiveShadow=true;scene.add(m);return m; }
+    function wall(x,z,w,d=1){ box(w,5,d,matWall,x,2.5,z); walls.push({x,z,w,d}); }
+
+    // Maze room: outer shell, hallways and corridors
+    const walls=[];
+    box(28,.25,28,matFloor,0,-.12,0);
+    wall(0,-14,28,.8); wall(0,14,28,.8); wall(-14,0,.8,28); wall(14,0,.8,28);
+    wall(-9,-8,10,.7); wall(-11,-3,.7,10); wall(-5,1,.7,10); wall(2,-7,.7,10); wall(8,-9,.7,10);
+    wall(7,-3,14,.7); wall(4,4,.7,12); wall(-4,7,12,.7); wall(-9,11,.7,6); wall(9,9,10,.7); wall(11,3,.7,12);
+
+    // doors and exit
+    box(6,4,.25,matDark,0,2,-13.55); const exitSign=box(3,.7,.12,matRed,0,4.6,-13.35);
+    const exitText=document.createElement('canvas'); exitText.width=256;exitText.height=64;const ctx=exitText.getContext('2d');ctx.fillStyle='#dfd0ae';ctx.font='bold 40px monospace';ctx.textAlign='center';ctx.fillText('SAÍDA',128,47);const tex=new THREE.CanvasTexture(exitText); const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.8,.7),new THREE.MeshBasicMaterial({map:tex}));sign.position.set(0,4.35,-13.38);scene.add(sign);
+
+    // Props
+    function poster(x,y,z,ry=0){const c=document.createElement('canvas');c.width=256;c.height=256;const p=c.getContext('2d');p.fillStyle='#d1c4a1';p.fillRect(0,0,256,256);p.fillStyle='#26302b';p.beginPath();p.arc(128,105,52,0,Math.PI*2);p.fill();p.fillStyle='#b94a38';p.beginPath();p.moveTo(128,20);p.lineTo(205,178);p.lineTo(128,150);p.lineTo(51,178);p.fill();p.fillStyle='#111';p.font='bold 28px monospace';p.textAlign='center';p.fillText('SMILE!',128,220);const pm=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));pm.position.set(x,y,z);pm.rotation.y=ry;scene.add(pm);}
+    poster(-13.56,3,-6,Math.PI/2); poster(13.56,3,5,-Math.PI/2); poster(6,3,-13.56,0);
+
+    function balloon(x,z,color=0x8d3028){ const g=new THREE.Group(); const b=new THREE.Mesh(new THREE.SphereGeometry(.55,16,12),new THREE.MeshStandardMaterial({color,roughness:.4}));b.scale.y=1.25;b.position.y=2.1;g.add(b);const h=new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.9,6),matDark);h.position.y=1.05;g.add(h);g.position.set(x,0,z);scene.add(g); }
+    balloon(-11,-11,0x8d3028); balloon(11,-7,0xc0a951); balloon(-7,11,0x8d3028); balloon(11,11,0xc0a951);
+
+    // Mascot enemy
+    const monster=new THREE.Group(); scene.add(monster);
+    const fur=new THREE.MeshStandardMaterial({color:0x4a4036,roughness:.85});
+    const head=new THREE.Mesh(new THREE.SphereGeometry(1.05,20,16),fur);head.position.y=2.8;monster.add(head);
+    const earGeo=new THREE.ConeGeometry(.38,1.3,8); for(const s of [-1,1]){const ear=new THREE.Mesh(earGeo,fur);ear.position.set(s*.72,4.05,0);ear.rotation.z=s*.18;monster.add(ear);} 
+    const eyeMat=new THREE.MeshBasicMaterial({color:0xdde0b3}); for(const s of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),eyeMat);eye.position.set(s*.32,2.95,.92);monster.add(eye);} 
+    const mouth=new THREE.Mesh(new THREE.BoxGeometry(.7,.12,.06),new THREE.MeshBasicMaterial({color:0x080808}));mouth.position.set(0,2.45,.98);monster.add(mouth);
+    const body=new THREE.Mesh(new THREE.CapsuleGeometry(.72,1.5,4,10),fur);body.position.y=1.25;monster.add(body);
+    monster.position.set(-11,0,12); monster.visible=false;
+
+    const batteries=[]; const batteryPos=[[-11,-11],[10,-11],[11,11]];
+    batteryPos.forEach((p,i)=>{const g=new THREE.Group();const caseM=new THREE.Mesh(new THREE.BoxGeometry(.55,.85,.35),matYellow);g.add(caseM);for(let j=0;j<3;j++){const c=new THREE.Mesh(new THREE.BoxGeometry(.09,.28,.025),new THREE.MeshBasicMaterial({color:j===0?0x555:0xc8d36b}));c.position.set(-.13+j*.13,.1,.19);g.add(c);}g.position.set(p[0],.55,p[1]);g.userData={battery:true,index:i,collected:false};scene.add(g);batteries.push(g);});
+
+    const gen=new THREE.Group(); const genBox=new THREE.Mesh(new THREE.BoxGeometry(2,1.8,1.2),matDark);genBox.position.y=.9;gen.add(genBox);const panel=new THREE.Mesh(new THREE.BoxGeometry(.9,.7,.05),new THREE.MeshStandardMaterial({color:0x737565,roughness:.5}));panel.position.set(0,1.1,.62);gen.add(panel);gen.position.set(0,0,-12);gen.userData={generator:true,done:false};scene.add(gen);
+
+    const keys={}, move={x:0,y:0}; let yaw=0,pitch=-.03; let started=false,ended=false, batteriesGot=0, genDone=false, batteryDrain=100;
+    const player={x:0,z:11, radius:.38};
+
+    addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')act();}); addEventListener('keyup',e=>keys[e.code]=false);
+    document.getElementById('startBtn').onclick=()=>{started=true;document.getElementById('start').classList.add('hidden');};
+    document.getElementById('restartBtn').onclick=()=>location.reload();
+
+    function collide(nx,nz){ for(const w of walls){ const left=w.x-w.w/2,right=w.x+w.w/2,back=w.z-w.d/2,front=w.z+w.d/2; if(nx+player.radius>left&&nx-player.radius<right&&nz+player.radius>back&&nz-player.radius<front)return true;} if(nz<-12.8&&player.x>-3&&player.x<3&&!genDone)return true; return false; }
+
+    function message(t,d=1500){const el=document.getElementById('message');el.textContent=t;el.classList.add('show');clearTimeout(message.timer);message.timer=setTimeout(()=>el.classList.remove('show'),d);}
+    function act(){ if(!started||ended)return; let nearest=null,dist=1.5; const p=new THREE.Vector3(player.x,1,player.z); scene.children.forEach(o=>{if(o.userData?.battery&&!o.userData.collected){let d=o.position.distanceTo(p);if(d<dist){dist=d;nearest=o;}}}); if(nearest){nearest.visible=false;nearest.userData.collected=true;batteriesGot++;batteryDrain=Math.min(100,batteryDrain+18);message('BATERIA COLETADA  '+batteriesGot+'/3');updateBars();if(batteriesGot===3)document.getElementById('objectiveText').textContent='Volte ao gerador';return;} const gd=gen.position.distanceTo(p);if(gd<2.1){if(batteriesGot<3){message('Faltam '+(3-batteriesGot)+' baterias');return;}genDone=true;gen.userData.done=true;document.getElementById('objectiveText').textContent='Corra para a saída';message('GERADOR ATIVO — A saída está aberta',2200);return;} if(player.z<-12&&Math.abs(player.x)<3&&genDone){endGame();} }
+
+    function updateBars(){const bars=[...document.querySelectorAll('.bar')];bars.forEach((b,i)=>b.classList.toggle('off',i>=Math.ceil(batteryDrain/20)));}
+
+    function endGame(){ ended=true;document.getElementById('end').classList.remove('hidden'); }
+
+    // pointer lock on desktop
+    renderer.domElement.addEventListener('click',()=>{if(started&&!matchMedia('(pointer:coarse)').matches)renderer.domElement.requestPointerLock?.();});
+    addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.1,Math.min(1.1,pitch));}});
+
+    // Touch controls
+    let stickId=null,lookId=null,lastLX=0,lastLY=0;
+    const stick=document.getElementById('stick'),dot=document.getElementById('stickDot');
+    stick.addEventListener('touchstart',e=>{e.preventCapture;e.preventDefault();stickId=e.changedTouches[0].identifier;});
+    stick.addEventListener('touchmove',e=>{e.preventDefault();let t=[...e.touches].find(x=>x.identifier===stickId);if(!t)return;const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=t.clientX-cx,dy=t.clientY-cy;const l=Math.hypot(dx,dy),m=Math.min(l,38);dx=dx/l*m||0;dy=dy/l*m||0;dot.style.transform=`translate(${dx}px,${dy}px)`;move.x=dx/38;move.y=-dy/38;},{passive:false});
+    stick.addEventListener('touchend',()=>{move.x=move.y=0;dot.style.transform='';stickId=null;});
+    const lookZone=document.getElementById('lookZone');
+    lookZone.addEventListener('touchstart',e=>{lookId=e.changedTouches[0].identifier;lastLX=e.changedTouches[0].clientX;lastLY=e.changedTouches[0].clientY;},{passive:true});
+    lookZone.addEventListener('touchmove',e=>{let t=[...e.touches].find(x=>x.identifier===lookId);if(!t)return;const dx=t.clientX-lastLX,dy=t.clientY-lastLY;yaw-=dx*.006;pitch-=dy*.005;pitch=Math.max(-1.1,Math.min(1.1,pitch));lastLX=t.clientX;lastLY=t.clientY;},{passive:true});
+    document.getElementById('actTouch').addEventListener('click',act);
+
+    let last=performance.now(), monsterActive=false, monsterTimer=0;
+    function animate(now){requestAnimationFrame(animate);const dt=Math.min(.05,(now-last)/1000);last=now;
+      if(started&&!ended){
+        let forward=(keys.KeyW?1:0)-(keys.KeyS?1:0)-move.y;let strafe=(keys.KeyD?1:0)-(keys.KeyA?1:0)+move.x;
+        if(forward||strafe){const sp=dt*3.15;const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*strafe)*sp;const dz=(Math.cos(yaw)*forward-Math.sin(yaw)*strafe)*sp;const nx=player.x+dx,nz=player.z+dz;if(!collide(nx,player.z))player.x=nx;if(!collide(player.x,nz))player.z=nz;}
+        if(batteriesGot===3){monsterTimer+=dt;if(monsterTimer>18){monsterActive=true;}}
+        if(monsterActive){monster.visible=true;const dir=new THREE.Vector3(player.x-monster.position.x,0,player.z-monster.position.z);const dist=dir.length();dir.normalize();if(dist>1){monster.position.x+=dir.x*dt*(1.15+.2*batteriesGot);monster.position.z+=dir.z*dt*(1.15+.2*batteriesGot);monster.lookAt(player.x,monster.position.y,player.z);}if(dist<1.25){const js=document.getElementById('jumpscare');js.classList.add('show');setTimeout(()=>location.reload(),700);monsterActive=false;}}
+      }
+      camera.position.set(player.x,1.65,player.z);camera.rotation.set(pitch,yaw,0);
+      flashlight.position.copy(camera.position);flashlight.target.position.copy(camera.position).add(new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(8));
+      batteryDrain-=dt*.18;if(batteryDrain<0)batteryDrain=0;updateBars();
+      // subtle flicker
+      const flicker=.82+Math.sin(now*.013)*.05+(Math.random()<.01?.25:0);ambient.intensity=.55*flicker;
+      renderer.render(scene,camera);
+    } requestAnimationFrame(animate);
+
+    addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  </script>
+</body>
+</html>
